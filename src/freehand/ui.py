@@ -27,6 +27,7 @@ from rich._loop import loop_first
 from rich.console import COLOR_SYSTEMS, Console, Group
 from rich.containers import Lines
 from rich.markdown import (
+    BlockQuote,
     CodeBlock,
     Heading,
     HorizontalRule,
@@ -35,6 +36,7 @@ from rich.markdown import (
     TableElement,
 )
 from rich.padding import Padding
+from rich.panel import Panel
 from rich.segment import Segment
 from rich.syntax import Syntax
 from rich.table import Table
@@ -317,14 +319,49 @@ class _CodeBlock(CodeBlock):
         if self.lexer_name in ("", "text", "default", "plaintext"):
             yield Text(code, style="markdown.code")
             return
+        yield Text(f"── {self.lexer_name} ──", style="bold cyan")
+        if self.lexer_name.lower() == "mermaid":
+            from mermaid_term import render
+
+            try:
+                art = render(code, max_width=options.max_width)
+            except Exception:  # A renderer error must not interrupt the streamed reply.
+                art = None
+            yield Text("\n".join(art.plain_lines) if art else code, overflow="fold")
+            return
         yield Syntax(code, self.lexer_name, theme=self.theme, word_wrap=True, background_color="default")
 
 
+class _Quote(BlockQuote):
+    colors = {"NOTE": "blue", "TIP": "green", "IMPORTANT": "magenta", "WARNING": "yellow", "CAUTION": "red"}
+
+    @classmethod
+    def create(cls, markdown: Markdown, token: Any) -> _Quote:
+        quote = cls()
+        quote.alert = token.meta.get("alert")
+        return quote
+
+    def __rich_console__(self, console: Console, options: Any) -> Any:
+        if self.alert:
+            yield Panel(self.elements, title=self.alert, title_align="left", border_style=self.colors[self.alert])
+        else:
+            yield from super().__rich_console__(console, options)
+
+
 class _ListItem(ListItem):
+    @classmethod
+    def create(cls, markdown: Markdown, token: Any) -> _ListItem:
+        item = cls()
+        item.task = token.meta.get("task")
+        return item
+
     def render_bullet(self, console: Console, options: Any) -> Any:
         lines = console.render_lines(self.elements, options.update(width=options.max_width - 2), style=self.style)
         for first, line in loop_first(lines):
-            yield Segment("- " if first else "  ", console.get_style("markdown.item.bullet", default="none"))
+            if first and self.task is not None:
+                yield Segment("☑ " if self.task else "☐ ", console.get_style("green" if self.task else "dim"))
+            else:
+                yield Segment("- " if first else "  ", console.get_style("markdown.item.bullet", default="none"))
             yield from line
             yield Segment("\n")
 
@@ -340,15 +377,23 @@ class _ListItem(ListItem):
 
 class _Table(TableElement):
     def __rich_console__(self, console: Console, options: Any) -> Any:
+        headers = self.header.row.cells
+        rows = self.body.rows if self.body else []
+        # Leave at least four text cells per column after borders and padding.
+        if rows and options.max_width < 7 * len(headers) + 1:
+            for i, row in enumerate(rows):
+                if i:
+                    yield Text("─" * options.max_width, style="dim")
+                for header, cell in zip(headers, row.cells):
+                    yield Text.assemble(header.content, ": ", cell.content, overflow="fold")
+            return
         table = Table(box=box.SQUARE, show_lines=True, style="markdown.table.border")
-        if self.header is not None and self.header.row is not None:
-            for column in self.header.row.cells:
-                heading = column.content.copy()
-                heading.justify = "center"
-                table.add_column(heading)
-        if self.body is not None:
-            for row in self.body.rows:
-                table.add_row(*[cell.content for cell in row.cells])
+        for column in headers:
+            heading = column.content.copy()
+            heading.justify = "center"
+            table.add_column(heading, overflow="fold", min_width=2)
+        for row in rows:
+            table.add_row(*[cell.content for cell in row.cells])
         yield table
 
 
@@ -359,11 +404,35 @@ class _Rule(HorizontalRule):
 
 class Md(Markdown):
     elements = {**Markdown.elements, "heading_open": _Heading, "fence": _CodeBlock, "code_block": _CodeBlock,
-                "list_item_open": _ListItem, "table_open": _Table, "hr": _Rule}
+                "blockquote_open": _Quote, "list_item_open": _ListItem, "table_open": _Table, "hr": _Rule}
 
     def __init__(self, text: str, code_theme: Any = "ansi_dark") -> None:
         # show links as text and address: terminal hyperlinks (OSC 8) came out of the full screen as "8;id=…;https://…"
         super().__init__(clean(text), code_theme=code_theme, hyperlinks=False)
+        # Modify parsed inline tokens only; leave code spans, fences and the source for /copy intact.
+        for i, token in enumerate(self.parsed):
+            if token.type != "inline" or not token.children:
+                continue
+            for child in token.children:
+                if child.type == "html_inline" and re.fullmatch(r"<br\s*/?>", child.content, re.I):
+                    child.type = "hardbreak"
+            first = token.children[0]
+            if i < 2 or first.type != "text" or self.parsed[i - 1].type != "paragraph_open":
+                continue
+            parent = self.parsed[i - 2]
+            if parent.type == "list_item_open" and parent.markup in ("-", "*", "+"):
+                task = re.match(r"\[([ xX])\](?:\s+|$)", first.content)
+                if task:
+                    parent.meta["task"] = task[1] != " "
+                    first.content = first.content[task.end():]
+            elif parent.type == "blockquote_open" and re.fullmatch(r"\[!\w+\]", first.content):
+                label = first.content[2:-1].upper()
+                if label in _Quote.colors:
+                    parent.meta["alert"] = label
+                    first.content = ""
+                    if len(token.children) > 1 and token.children[1].type == "softbreak":
+                        del token.children[1]
+
 
 
 class Deferred:

@@ -31,6 +31,7 @@ dependencies = [
     "rich>=13.7",
     "anthropic>=1.13,<2",
     "pillow>=12.3",
+    "mermaid-term>=0.1,<0.2",
 ]
 
 [project.urls]

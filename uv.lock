@@ -445,6 +445,7 @@ name = "freehand-ai"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
+    { name = "mermaid-term" },
     { name = "pillow", version = "12.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pillow", version = "13.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "prompt-toolkit" },
@@ -467,6 +468,7 @@ vertex = [
 requires-dist = [
     { name = "anthropic", specifier = ">=1.13,<2" },
     { name = "google-auth", extras = ["requests"], marker = "extra == 'vertex'", specifier = ">=2,<3" },
+    { name = "mermaid-term", specifier = ">=0.1,<0.2" },
     { name = "microsoft-copilot-sdk", marker = "python_full_version >= '3.11' and extra == 'copilot'", specifier = "==2.0.6" },
     { name = "pillow", specifier = ">=12.3" },
     { name = "prompt-toolkit", specifier = ">=3.0.43" },
@@ -733,6 +735,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d6/54/cfe61301667036ec958cb99bd3efefba235e65cdeb9c84d24a8293ba1d90/mdurl-0.1.2.tar.gz", hash = "sha256:bb413d29f5eea38f31dd4754dd7377d4465116fb207585f97bf925588687c1ba", size = 8729, upload-time = "2022-08-14T12:40:10.846Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl", hash = "sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8", size = 9979, upload-time = "2022-08-14T12:40:09.779Z" },
+]
+
+[[package]]
+name = "mermaid-term"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "wcwidth" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/99/fa/fea3ddcc9dd8d60f24ecf7f9be31e80177ed38e5d3110667654842d3e32b/mermaid_term-0.1.0.tar.gz", hash = "sha256:a51632eaded26ef25d94bff61452febe53b62e4e0c152c78866dd745ce0d930f", size = 34597, upload-time = "2026-07-18T17:59:55.037Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c9/66/099dd6d2fbb96a5bf6f92555be7aedad4c453ac30c42d9ba5bb457a095e4/mermaid_term-0.1.0-py3-none-any.whl", hash = "sha256:7d509411e41d2fb18ad605b7f867946919c55bf50c724eaf22bd4312d07f953f", size = 44005, upload-time = "2026-07-18T17:59:53.759Z" },
 ]
 
 [[package]]
